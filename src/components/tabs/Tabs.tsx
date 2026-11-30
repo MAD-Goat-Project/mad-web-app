@@ -12,6 +12,7 @@ import {
 import { TabPanel } from './TabsPanel';
 import Grid from '@mui/material/Grid';
 import { AssessmentContainer } from '../assessment-container/AssessmentContainer';
+import { KubernetesExplore } from '../assessment-container/KubernetesExplore';
 import keycloak from '../../configurations/keycloak';
 import UserAssessmentAPI from '../../api/lessons-api/user-assessment-progress.api';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -179,6 +180,11 @@ export function TabsComponent({
                     markAssessment={validateAssessment}
                     readOnly={kubernetes && !interactive}
                   />
+                  {kubernetes &&
+                    interactive &&
+                    assessment.type === IAssessmentType.QUESTION_ANSWER && (
+                      <KubernetesExplore code={assessment.lesson_id.name.slice(0, 3)} />
+                    )}
                   {(!kubernetes || (interactive && assessment.type === IAssessmentType.INTRODUCTION)) && (assessment.type === IAssessmentType.INTRODUCTION ||
                     assessment.type === IAssessmentType.CONCLUSION) && (
                     <Box
