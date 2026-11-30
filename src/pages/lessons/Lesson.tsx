@@ -8,18 +8,24 @@ import { useQuery } from 'react-query';
 import keycloak from '../../configurations/keycloak';
 import UserProgressAPI from '../../api/lessons-api/user-lesson-progress.api';
 import { ILesson } from '../../models/lesson.interface';
+import KubernetesLessonsAPI from '../../api/lessons-api/kubernetes-lessons.api';
 
 const pageSize = 3;
 
 function LessonPage() {
   const { category = '' } = useParams<{ category: string }>();
+  const isKubernetes = category === 'kubernetes';
+  const { data: capabilities, error: capabilitiesError } = useQuery(
+    ['kubernetes-capabilities'],
+    KubernetesLessonsAPI.capabilities,
+    { enabled: isKubernetes }
+  );
 
   const {
     data: lessons,
     isLoading,
     error,
-    refetch,
-  } = useQuery<ILesson[]>('lessons', async () => {
+  } = useQuery<ILesson[]>(['lessons', category, capabilities?.interactive], async () => {
     const id: number = await CategoriesAPI.getCategoryId(category).then(
       (response) => {
         return response.data[0].id;
@@ -31,6 +37,9 @@ function LessonPage() {
     // TODO: Validate that the same user cannot have the same lesson progress twice
 
     const lessonPromises = lessonArray.map(async (lesson) => {
+      if (isKubernetes && !capabilities?.interactive) {
+        return { ...lesson, status: 0 };
+      }
       const response = await UserProgressAPI.get(
         keycloak.idTokenParsed?.sub ?? '',
         lesson.id
@@ -38,7 +47,7 @@ function LessonPage() {
       if (response.status === 200) {
         return {
           ...lesson,
-          status: response.data.status,
+          status: response.data?.status ?? 0,
         };
       } else {
         return {
@@ -50,7 +59,7 @@ function LessonPage() {
 
     const lessonsWithProgress = await Promise.all(lessonPromises);
     return lessonsWithProgress;
-  });
+  }, { enabled: !isKubernetes || !!capabilities });
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -59,14 +68,17 @@ function LessonPage() {
   };
 
   useEffect(() => {
-    refetch(); // TODO: Refetch the data when the currentPage changes
+    setCurrentPage(1);
   }, [category]);
 
-  //const startIndex = (currentPage - 1) * pageSize;
-  //const endIndex = startIndex + pageSize;
-  //const currentData = data.slice(startIndex, endIndex);
+  const startIndex = (currentPage - 1) * pageSize;
+  const visibleLessons = lessons?.slice(startIndex, startIndex + pageSize);
 
-  if (isLoading) {
+  if (isKubernetes && capabilitiesError) {
+    return <Alert severity="error">Unable to load Kubernetes lab capabilities.</Alert>;
+  }
+
+  if (isLoading || (isKubernetes && !capabilities)) {
     return (
       <div>
         <CircularProgress />
@@ -87,7 +99,7 @@ function LessonPage() {
   return (
     <div>
       <Grid container spacing={2} direction="column">
-        {lessons?.map((lesson) => (
+        {visibleLessons?.map((lesson) => (
           <Grid item xs={12} marginBottom={2} key={lesson.id}>
             <LessonCard
               title={lesson.name}
@@ -97,6 +109,8 @@ function LessonPage() {
               progress={lesson.status ? lesson.status : 0}
               image={lesson.image_src}
               image_alt={lesson.image_alt}
+              readOnly={isKubernetes && !capabilities?.interactive}
+              kubernetes={isKubernetes}
             />
           </Grid>
         ))}

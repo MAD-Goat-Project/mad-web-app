@@ -31,9 +31,13 @@ function a11yProps(index: number) {
 export function TabsComponent({
   assessments,
   refetch,
+  kubernetes = false,
+  interactive = false,
 }: {
   assessments: IAssessment[];
   refetch: () => void;
+  kubernetes?: boolean;
+  interactive?: boolean;
 }) {
   const [value, setValue] = useState(0);
   const [minHeight, setMinHeight] = useState(0);
@@ -49,6 +53,11 @@ export function TabsComponent({
   };
 
   async function markAssessment() {
+    if (kubernetes) {
+      refetch();
+      if (value < assessments.length - 1) setValue(value + 1);
+      return;
+    }
     const assessmentId: number = assessments[value].id;
     await UserAssessmentAPI.post(assessmentId, 2);
     refetch();
@@ -75,6 +84,10 @@ export function TabsComponent({
   }
 
   function validateAssessment() {
+    if (kubernetes) {
+      if (interactive) markAssessment();
+      return;
+    }
     if (assessments[value].type !== IAssessmentType.CONCLUSION)
       return markAssessment();
 
@@ -164,8 +177,9 @@ export function TabsComponent({
                   <AssessmentContainer
                     assessment={assessment}
                     markAssessment={validateAssessment}
+                    readOnly={kubernetes && !interactive}
                   />
-                  {(assessment.type === IAssessmentType.INTRODUCTION ||
+                  {(!kubernetes || (interactive && assessment.type === IAssessmentType.INTRODUCTION)) && (assessment.type === IAssessmentType.INTRODUCTION ||
                     assessment.type === IAssessmentType.CONCLUSION) && (
                     <Box
                       sx={{
@@ -184,7 +198,7 @@ export function TabsComponent({
                           color="primary"
                           onClick={validateAssessment}
                         >
-                          Complete
+                          {kubernetes ? 'Continue' : 'Complete'}
                         </Button>
                       )}
                     </Box>

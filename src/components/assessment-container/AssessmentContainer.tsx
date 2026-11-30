@@ -18,9 +18,11 @@ import ParsedHTML from '../../utils/ParsedHTML';
 export function AssessmentContainer({
   assessment,
   markAssessment,
+  readOnly = false,
 }: {
   assessment: IAssessment;
   markAssessment: () => void;
+  readOnly?: boolean;
 }) {
   const [answer, setAnswer] = useState<string[]>([]);
   const [snackbarProps, setShowSnackbar] = useState<ISnackbarProps>({
@@ -74,7 +76,11 @@ export function AssessmentContainer({
         </Paper>
       </Grid>
 
-      {assessment.type !== IAssessmentType.INTRODUCTION &&
+      {readOnly && <Paper sx={{ p: 2, mb: 2 }}>This Kubernetes lesson is read only in this deployment. Run the lab in the Kubernetes deployment to submit evidence.</Paper>}
+      {readOnly && assessment.type !== IAssessmentType.INTRODUCTION && assessment.type !== IAssessmentType.CONCLUSION && (
+        <Paper sx={{ p: 2, mb: 2 }}>{ParsedHTML(assessment.goal)}</Paper>
+      )}
+      {!readOnly && assessment.type !== IAssessmentType.INTRODUCTION &&
         assessment.type !== IAssessmentType.CONCLUSION && (
           <Fragment>
             <Grid
