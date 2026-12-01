@@ -1,141 +1,175 @@
-import Grid from '@mui/material/Grid';
-import { Box, Chip, Paper } from '@mui/material';
-import CrisisAlertIcon from '@mui/icons-material/CrisisAlert';
-import Typography from '@mui/material/Typography';
-import ConstructionIcon from '@mui/icons-material/Construction';
-import Button from '@mui/material/Button';
-import * as React from 'react';
-import { Fragment, useState } from 'react';
+import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { useId, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import {
   IAssessment,
   IAssessmentType,
 } from '../../models/assessment.interface';
 import { validateAnswer } from '../../utils/answers.utils';
-import { Submissions } from './Submissions';
-import SnackBarAlert, { ISnackbarProps } from '../snackbar/Snackbar';
 import ParsedHTML from '../../utils/ParsedHTML';
+import { KubernetesExplore } from './KubernetesExplore';
+import { Submissions } from './Submissions';
 
 export function AssessmentContainer({
   assessment,
   markAssessment,
+  liveLabCode,
+  liveLabUnavailable = false,
 }: {
   assessment: IAssessment;
   markAssessment: () => void;
+  liveLabCode?: string;
+  liveLabUnavailable?: boolean;
 }) {
   const [answer, setAnswer] = useState<string[]>([]);
-  const [snackbarProps, setShowSnackbar] = useState<ISnackbarProps>({
-    open: false,
-    message: '',
-    severity: 'error',
-  });
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    message: string;
+    invalid?: boolean;
+    success?: boolean;
+  }>();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const headingId = id + '-heading';
+  const goalId = id + '-goal';
+  const feedbackId = id + '-feedback';
+  const hasSubmission =
+    assessment.type === IAssessmentType.QUESTION_ANSWER ||
+    assessment.type === IAssessmentType.QUIZ;
 
-  function validateAnswerHandler() {
-    validateAnswer(assessment.id, answer).then((response) => {
-      if (response) {
+  function updateAnswer(value: string[]) {
+    setAnswer(value);
+    setFeedback(undefined);
+  }
+
+  async function submitAnswer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    if (!answer.some((value) => value.trim())) {
+      setFeedback({
+        invalid: true,
+        message:
+          assessment.type === IAssessmentType.QUIZ
+            ? 'Select at least one answer.'
+            : 'Enter an answer before submitting.',
+      });
+      inputRef.current?.focus();
+      return;
+    }
+
+    setPending(true);
+    setFeedback(undefined);
+    try {
+      const correct = await validateAnswer(assessment.id, answer);
+      if (correct) {
+        setFeedback({ success: true, message: 'Correct answer.' });
         markAssessment();
-        return setShowSnackbar({
-          ...snackbarProps,
-          open: true,
-          message: 'Correct Answer!',
-          severity: 'success',
+      } else {
+        setFeedback({
+          invalid: true,
+          message:
+            'That answer was not accepted. Review the evidence and try again.',
         });
       }
-      return setShowSnackbar({
-        ...snackbarProps,
-        open: true,
-        message: 'Incorrect Answer!',
-        severity: 'error',
-      });
-    });
+    } catch {
+      setFeedback({ message: 'We could not check your answer. Try again.' });
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
-    <div>
-      <SnackBarAlert
-        severity={snackbarProps.severity}
-        onClose={() => setShowSnackbar({ ...snackbarProps, open: false })}
-        message={snackbarProps.message}
-        open={snackbarProps.open}
-      />
-
-      <Grid item xs={12} style={{ marginBottom: '20px' }}>
-        <Paper
-          sx={{
-            p: 2,
-            display: 'flex',
-            justifyContent: 'flex-start',
-            alignItems: 'flex-start',
-            width: '100%',
-          }}
-        >
-          <Typography variant="body1" textAlign="justify" component="div">
-            {ParsedHTML(assessment.description)}
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <Paper
+        variant="outlined"
+        sx={{
+          p: { xs: 2, sm: 3 },
+          '& pre': {
+            bgcolor: 'action.hover',
+            p: 1.5,
+            borderRadius: 1,
+            fontFamily: 'monospace',
+            lineHeight: 1.5,
+            textAlign: 'start',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+          },
+        }}
+      >
+        {hasSubmission && (
+          <Typography component="h2" variant="h6">
+            Challenge instructions
           </Typography>
-        </Paper>
-      </Grid>
-
-      {assessment.type !== IAssessmentType.INTRODUCTION &&
-        assessment.type !== IAssessmentType.CONCLUSION && (
-          <Fragment>
-            <Grid
-              item
-              container
-              xs={12}
-              alignItems="center" // Center the items vertically
-              alignContent="flex-start"
-              style={{ marginBottom: '10px' }}
-            >
-              <Chip icon={<CrisisAlertIcon />} label="Goal" />
-            </Grid>
-            <Grid item xs={12} style={{ marginBottom: '20px' }}>
-              <Paper
-                sx={{
-                  p: 2,
-                  width: '100%',
-                  display: 'flex',
-                  justifyContent: 'flex-start',
-                  alignItems: 'flex-start',
-                }}
-              >
-                {' '}
-                <Box sx={{ flexGrow: 1 }}>
-                  <Typography variant="body1" textAlign="left">
-                    {ParsedHTML(assessment.goal)}
-                  </Typography>
-                </Box>
-              </Paper>
-            </Grid>
-            <Grid
-              item
-              container
-              xs={12}
-              alignContent="flex-start"
-              style={{ marginBottom: '10px' }}
-            >
-              <Chip icon={<ConstructionIcon />} label="Try it out" />
-            </Grid>
-            <Grid item xs={12} style={{ marginBottom: '20px' }}>
-              <Paper sx={{ p: 2 }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                  }}
-                >
-                  <Submissions
-                    assessment={assessment}
-                    answer={answer}
-                    setAnswer={setAnswer}
-                  />
-                  <Button variant="contained" onClick={validateAnswerHandler}>
-                    Submit
-                  </Button>
-                </Box>
-              </Paper>
-            </Grid>
-          </Fragment>
         )}
-    </div>
+        <Typography component="div" variant="body1">
+          {ParsedHTML(assessment.description)}
+        </Typography>
+      </Paper>
+
+      {liveLabUnavailable && (
+        <Alert severity="info" role="note">
+          Live checks are unavailable in this deployment. You can still submit a
+          personal flag from the defensive review.
+        </Alert>
+      )}
+
+      {liveLabCode && (
+        <KubernetesExplore
+          code={liveLabCode}
+          onUseProof={(proof) => {
+            updateAnswer([proof]);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
+
+      {hasSubmission && (
+        <Paper
+          component="form"
+          method="post"
+          aria-labelledby={headingId}
+          onSubmit={submitAnswer}
+          noValidate
+          variant="outlined"
+          sx={{ p: { xs: 2, sm: 3 } }}
+        >
+          <Stack spacing={2} alignItems="flex-start">
+            <Typography id={headingId} component="h2" variant="h6">
+              Submit your answer
+            </Typography>
+            {assessment.goal && (
+              <Box id={goalId}>{ParsedHTML(assessment.goal)}</Box>
+            )}
+            <Submissions
+              assessment={assessment}
+              answer={answer}
+              setAnswer={updateAnswer}
+              inputRef={inputRef}
+              inputId={id + '-answer'}
+              invalid={feedback?.invalid ?? false}
+              describedBy={
+                [assessment.goal && goalId, feedback?.invalid && feedbackId]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
+            />
+            <Button type="submit" variant="contained" disabled={pending}>
+              {pending ? 'Checking answer?' : 'Check answer'}
+            </Button>
+          </Stack>
+          <div id={feedbackId} role="status">
+            {feedback && (
+              <Alert
+                sx={{ mt: 2 }}
+                role="presentation"
+                severity={feedback.success ? 'success' : 'error'}
+              >
+                {feedback.message}
+              </Alert>
+            )}
+          </div>
+        </Paper>
+      )}
+    </Stack>
   );
 }

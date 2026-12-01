@@ -18,6 +18,8 @@ export default function LessonCard({
   category,
   progress,
   image,
+  readOnly = false,
+  kubernetes = false,
 }: {
   title: string;
   description: string;
@@ -26,9 +28,12 @@ export default function LessonCard({
   progress: number;
   image: string;
   image_alt: string;
+  readOnly?: boolean;
+  kubernetes?: boolean;
 }) {
   //TODO: On api requests we must treat the then and catch
   function markLesson() {
+    if (readOnly || kubernetes) return;
     UserLessonProgressApi.post(
       keycloak.idTokenParsed?.sub ?? '',
       lessonId,
@@ -90,11 +95,11 @@ export default function LessonCard({
       <CardActions>
         <Link to={`/lessons/${category}/${lessonId}`}>
           <Button size="small" onClick={markLesson}>
-            {progress === 2 ? 'Review the lesson' : 'Start the lesson'}
+            {readOnly ? 'Read lesson' : progress === 2 ? 'Review the lesson' : 'Start the lesson'}
           </Button>{' '}
         </Link>
         <div style={{ marginLeft: 'auto' }}>
-          <Chip label={label} color={color} />
+          <Chip label={readOnly ? 'Read only' : label} color={readOnly ? 'default' : color} />
         </div>
       </CardActions>
     </Card>

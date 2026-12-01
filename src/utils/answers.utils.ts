@@ -8,12 +8,6 @@ export async function validateAnswer(
   const answerBody: IAnswer = {
     answers,
   };
-  return answersApi
-    .validate(assessmentId, answerBody)
-    .then((res) => {
-      return res.data.isCorrect;
-    })
-    .catch(() => {
-      return false;
-    });
+  const response = await answersApi.validate(assessmentId, answerBody);
+  return response.data.isCorrect;
 }
