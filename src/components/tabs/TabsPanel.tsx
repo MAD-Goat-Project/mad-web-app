@@ -3,32 +3,27 @@ import { Box } from '@mui/material';
 
 interface TabPanelProps {
   children?: React.ReactNode;
+  id: string;
+  tabId: string;
   index: number;
   value: number;
 }
 
-/**
- * TabPanel component to display content for each tab.
- *
- * @component
- * @param {Object} props - The component props.
- * @param {React.ReactNode} props.children - The content to be rendered within the TabPanel.
- * @param {number} props.index - The index of the current tab.
- * @param {number} props.value - The value of the selected tab.
- * @returns {JSX.Element} The TabPanel component.
- */
-export function TabPanel(props: TabPanelProps) {
-  const { children, value, index, ...other } = props;
-
+export function TabPanel({ children, id, tabId, index, value }: TabPanelProps) {
   return (
-    <div
+    <Box
       role="tabpanel"
       hidden={value !== index}
-      id={`tab-${index}`}
-      aria-labelledby={`tab-${index}`}
-      {...other}
+      id={id}
+      aria-labelledby={tabId}
+      tabIndex={value === index ? 0 : undefined}
+      sx={{ flex: 1, minWidth: 0 }}
     >
-      {value === index && <Box sx={{ p: 3 }}>{children}</Box>}
-    </div>
+      {value === index && (
+        <Box sx={{ p: { xs: 1, sm: 3 }, maxWidth: '75ch', mx: 'auto' }}>
+          {children}
+        </Box>
+      )}
+    </Box>
   );
 }

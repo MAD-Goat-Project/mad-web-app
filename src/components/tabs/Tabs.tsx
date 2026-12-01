@@ -1,6 +1,6 @@
 import { Box, Tab, Tabs, useMediaQuery } from '@mui/material';
 import * as React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   IAssessment,
   IAssessmentType,
@@ -12,7 +12,7 @@ import {
 import { TabPanel } from './TabsPanel';
 import Grid from '@mui/material/Grid';
 import { AssessmentContainer } from '../assessment-container/AssessmentContainer';
-import { KubernetesExplore } from '../assessment-container/KubernetesExplore';
+import { hasLiveExploration } from '../../api/lessons-api/kubernetes-lessons.api';
 import keycloak from '../../configurations/keycloak';
 import UserAssessmentAPI from '../../api/lessons-api/user-assessment-progress.api';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -21,13 +21,6 @@ import UserLessonProgressApi from '../../api/lessons-api/user-lesson-progress.ap
 import Button from '@mui/material/Button';
 import { LessonStatus } from '../../models/user-lesson-progress.interface';
 import { useTheme } from '@mui/material/styles';
-
-function a11yProps(index: number) {
-  return {
-    id: `tab-${index}`,
-    'aria-controls': `tab-${index}`,
-  };
-}
 
 export function TabsComponent({
   assessments,
@@ -40,6 +33,7 @@ export function TabsComponent({
   kubernetes?: boolean;
   interactive?: boolean;
 }) {
+  const tabsId = useId();
   const [value, setValue] = useState(0);
   const [minHeight, setMinHeight] = useState(0);
 
@@ -142,7 +136,7 @@ export function TabsComponent({
           variant="scrollable"
           value={value}
           onChange={handleChange}
-          aria-label="Assessments tabs"
+          aria-label="Lesson steps"
           sx={{
             borderRight: isSmallScreen ? 0 : 1,
             borderColor: 'divider',
@@ -152,7 +146,8 @@ export function TabsComponent({
           {assessments?.map((assessment, index) => (
             <Tab
               label={transformAssessmentType(assessment.type, index)}
-              {...a11yProps(index)}
+              id={tabsId + '-tab-' + index}
+              aria-controls={tabsId + '-panel-' + index}
               key={assessment.id}
               sx={{
                 color: getTabIndicatorColor(index), // Compute the text color based on the current tab index
@@ -161,60 +156,66 @@ export function TabsComponent({
           ))}
         </Tabs>
       </Box>
-      {
-        // TODO: Fix Width and Height
-        assessments?.map((assessment, index) => (
-          <TabPanel value={value} index={index} key={assessment.id}>
+      {assessments?.map((assessment, index) => {
+        const code = assessment.lesson_id.name.slice(0, 3);
+        const hasLiveCheck =
+          kubernetes &&
+          assessment.type === IAssessmentType.QUESTION_ANSWER &&
+          hasLiveExploration(code);
+        return (
+          <TabPanel
+            value={value}
+            index={index}
+            key={assessment.id}
+            id={tabsId + '-panel-' + index}
+            tabId={tabsId + '-tab-' + index}
+          >
             <Box
               sx={{
-                p: 3,
-                width: '100%',
-                margin: isSmallScreen ? '20px auto' : '0 auto', // Adjusted margin based on screen size
-                minHeight: minHeight,
+                minWidth: 0,
               }}
             >
-              <Grid container spacing={2} justifyContent="center">
+              <Grid container justifyContent="center">
                 <Grid item xs={12}>
                   <AssessmentContainer
                     assessment={assessment}
-                    markAssessment={validateAssessment}
-                    readOnly={kubernetes && !interactive}
+                    markAssessment={kubernetes ? refetch : validateAssessment}
+                    liveLabCode={hasLiveCheck && interactive ? code : undefined}
+                    liveLabUnavailable={hasLiveCheck && !interactive}
                   />
-                  {kubernetes &&
-                    interactive &&
-                    assessment.type === IAssessmentType.QUESTION_ANSWER && (
-                      <KubernetesExplore code={assessment.lesson_id.name.slice(0, 3)} />
+                  {(!kubernetes ||
+                    (interactive &&
+                      assessment.type === IAssessmentType.INTRODUCTION)) &&
+                    (assessment.type === IAssessmentType.INTRODUCTION ||
+                      assessment.type === IAssessmentType.CONCLUSION) && (
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          justifyContent: 'flex-end',
+                          marginTop: 2,
+                        }}
+                      >
+                        {assessment.status === 2 ? (
+                          <Button variant="contained" color="primary" disabled>
+                            Completed
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="contained"
+                            color="primary"
+                            onClick={validateAssessment}
+                          >
+                            {kubernetes ? 'Continue' : 'Complete'}
+                          </Button>
+                        )}
+                      </Box>
                     )}
-                  {(!kubernetes || (interactive && assessment.type === IAssessmentType.INTRODUCTION)) && (assessment.type === IAssessmentType.INTRODUCTION ||
-                    assessment.type === IAssessmentType.CONCLUSION) && (
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        marginTop: 2,
-                      }}
-                    >
-                      {assessment.status === 2 ? (
-                        <Button variant="contained" color="primary" disabled>
-                          Completed
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="contained"
-                          color="primary"
-                          onClick={validateAssessment}
-                        >
-                          {kubernetes ? 'Continue' : 'Complete'}
-                        </Button>
-                      )}
-                    </Box>
-                  )}
                 </Grid>
               </Grid>
             </Box>
           </TabPanel>
-        ))
-      }
+        );
+      })}
     </Box>
   );
 }
