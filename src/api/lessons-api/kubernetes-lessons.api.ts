@@ -5,6 +5,23 @@ export interface ExplorationResult {
   proof?: string;
 }
 
+export interface StandardReference {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface KubernetesLessonIntent {
+  code: string;
+  name: string;
+  objective: string;
+  threat: string;
+  signal: string;
+  expectedControl: string;
+  owasp: StandardReference;
+  cis: StandardReference[];
+}
+
 const explorationRequests: Readonly<
   Record<string, { action: string; target?: string }>
 > = {
@@ -31,8 +48,13 @@ async function explore(code: string): Promise<ExplorationResult> {
   return response.data;
 }
 
+async function intents(): Promise<KubernetesLessonIntent[]> {
+  const response = await lessonsApi().get('/kubernetes-lessons/intents');
+  return response.data;
+}
+
 export function hasLiveExploration(code: string): boolean {
   return Object.prototype.hasOwnProperty.call(explorationRequests, code);
 }
 
-export default { capabilities, explore };
+export default { capabilities, explore, intents };

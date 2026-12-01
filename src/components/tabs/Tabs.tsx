@@ -12,6 +12,7 @@ import {
 import { TabPanel } from './TabsPanel';
 import Grid from '@mui/material/Grid';
 import { AssessmentContainer } from '../assessment-container/AssessmentContainer';
+import { KubernetesLessonIntent } from '../assessment-container/KubernetesLessonIntent';
 import { hasLiveExploration } from '../../api/lessons-api/kubernetes-lessons.api';
 import keycloak from '../../configurations/keycloak';
 import UserAssessmentAPI from '../../api/lessons-api/user-assessment-progress.api';
@@ -177,6 +178,10 @@ export function TabsComponent({
             >
               <Grid container justifyContent="center">
                 <Grid item xs={12}>
+                  {kubernetes &&
+                    assessment.type === IAssessmentType.INTRODUCTION && (
+                      <KubernetesLessonIntent code={code} />
+                    )}
                   <AssessmentContainer
                     assessment={assessment}
                     markAssessment={kubernetes ? refetch : validateAssessment}
